@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe Formatter</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Recipe Formatter</h1>
+  <span class="tagline">paste a recipe, get a tabular card</span>
+</header>
+
+<div class="layout">
+  <aside>
+    <button id="new-btn" class="primary wide">+ New recipe</button>
+    <input id="search" type="search" placeholder="Search recipes…">
+    <div class="list-head">
+      <label><input type="checkbox" id="select-all"> Select all</label>
+      <span id="count"></span>
+    </div>
+    <ul id="recipe-list"></ul>
+
+    <fieldset class="print-box">
+      <legend>Print selected cards</legend>
+      <label>Cards per page
+        <select id="per-page">
+          <option>1</option><option>2</option><option>3</option>
+          <option selected>4</option><option>6</option><option>8</option>
+        </select>
+      </label>
+      <label>Paper
+        <select id="paper"><option value="letter">Letter</option><option value="a4">A4</option></select>
+      </label>
+      <label class="inline"><input type="checkbox" id="landscape"> Landscape</label>
+      <label class="inline"><input type="checkbox" id="cut-lines" checked> Cut guides</label>
+      <div class="row">
+        <button id="print-btn">Print…</button>
+        <button id="sheet-pdf-btn">PDF</button>
+      </div>
+      <div class="hint" id="print-hint">Tick recipes in the list to print them.</div>
+    </fieldset>
+  </aside>
+
+  <main>
+    <section class="panel">
+      <h2>1. Paste recipe text</h2>
+      <textarea id="source" rows="9" placeholder="Paste a recipe from anywhere: title, ingredient list and instructions. Extra chatter is ignored."></textarea>
+      <div class="row">
+        <button id="parse-btn">Format</button>
+        <button id="parse-llm-btn" hidden>Format with AI</button>
+        <span id="parse-status" class="status"></span>
+      </div>
+    </section>
+
+    <section class="panel split">
+      <div class="editor">
+        <h2>2. Check the card structure</h2>
+        <textarea id="structure" rows="18" spellcheck="false"></textarea>
+        <details>
+          <summary>How the structure works</summary>
+          <ul>
+            <li><code># Title</code> – card title</li>
+            <li><code>&gt; note</code> – full-width line above the table (preheat, grease the pan)</li>
+            <li>Any other line is an ingredient or a step. Indent lines under a step to make them its
+              inputs; lines with nothing under them are ingredients.</li>
+            <li>The final step (e.g. <em>bake</em>) is the outermost line; earlier steps nest inside it.</li>
+          </ul>
+        </details>
+      </div>
+      <div class="preview-wrap">
+        <h2>Preview</h2>
+        <div id="preview" class="preview"><p class="hint">The card appears here.</p></div>
+        <div id="preview-error" class="error"></div>
+      </div>
+    </section>
+
+    <section class="panel actions">
+      <div class="row">
+        <button id="save-btn" class="primary">Save</button>
+        <button id="delete-btn" class="danger" disabled>Delete</button>
+        <span id="save-status" class="status"></span>
+      </div>
+      <div class="row">
+        <span>Download:</span>
+        <button data-fmt="svg" class="export">SVG</button>
+        <button data-fmt="png" class="export">PNG</button>
+        <button data-fmt="jpg" class="export">JPG</button>
+        <button data-fmt="pdf" class="export">PDF</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

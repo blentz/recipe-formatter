@@ -1,0 +1,16 @@
+{
+  "name": "recipe-formatter-frontend-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:all": "uv run pytest && vitest run --coverage && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.0.1",
+    "vitest": "^5.1.2"
+  }
+}
