@@ -44,6 +44,7 @@ button.primary { background: var(--green); color: white; border-color: var(--gre
 button.danger { color: var(--danger); }
 button.wide { width: 100%; }
 .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .5rem; }
+.row select { width: auto; }
 .status { color: var(--muted); font-size: .85rem; }
 .error { color: var(--danger); font-size: .85rem; white-space: pre-wrap; }
 .hint { color: var(--muted); font-size: .8rem; }

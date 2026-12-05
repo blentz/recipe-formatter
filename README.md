@@ -1,7 +1,10 @@
 # Recipe Formatter
 
-Paste a recipe from anywhere and get a tabular "box" recipe card: ingredients run down the left, and each step is a cell spanning
-every ingredient it combines, so the whole recipe reads as one diagram.
+Paste a recipe from anywhere and get a tabular "box" recipe card: ingredients
+run down the left, and each step is a cell spanning every ingredient it combines,
+so the whole recipe reads as one diagram.
+
+![Recipe Formatter with a pancake recipe open](docs/images/app.png)
 
 Recipes are stored in SQLite with full create/read/update/delete. Cards export as
 SVG, PNG, JPG or PDF, and several cards can be printed per page.
@@ -19,6 +22,9 @@ uv run recipe-formatter serve            # http://127.0.0.1:8000
 3. **Save**, then download the card, or tick recipes in the list and print them
    1, 2, 3, 4, 6 or 8 per page (Letter or A4, portrait or landscape, with optional
    cut guides). **Print…** opens a print-ready page; **PDF** downloads the sheets.
+
+The [user guide](docs/user-guide.md) covers editing the card structure, AI
+formatting, printing and troubleshooting.
 
 ## Container
 
@@ -125,6 +131,9 @@ npm run test:all     # all three
 
 Playwright uses its own Chromium (`npx playwright install chromium`), or set
 `PW_CHROMIUM=/usr/bin/chromium-browser` to use the system one.
+
+After a UI change, regenerate the screenshots in `docs/images` with
+`node docs/screenshots.mjs` (same `PW_CHROMIUM` setting).
 
 Text is measured with built-in Helvetica metrics, so layout needs no font files.
 Rendering uses Liberation Sans or Arial, which have the same metrics. The PNG,
