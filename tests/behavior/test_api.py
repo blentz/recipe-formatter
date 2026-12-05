@@ -8,7 +8,7 @@ from recipe_formatter.app import create_app
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("RF_OLLAMA_URL", "http://127.0.0.1:9")  # nothing listens here
     monkeypatch.setenv("RF_OLLAMA_TIMEOUT", "2")
-    with TestClient(create_app(tmp_path / "t.db")) as c:
+    with TestClient(create_app(tmp_path / "t.db", allowed_hosts=["testserver"])) as c:
         yield c
 
 
@@ -113,7 +113,7 @@ def test_ai_format_success(client, fixture_text, monkeypatch):
 
 def test_ai_disabled_in_config(tmp_path, monkeypatch):
     monkeypatch.setenv("RF_OLLAMA_URL", "")
-    with TestClient(create_app(tmp_path / "x.db")) as c:
+    with TestClient(create_app(tmp_path / "x.db", allowed_hosts=["testserver"])) as c:
         assert c.get("/api/config").json()["llm_enabled"] is False
 
 
@@ -145,3 +145,12 @@ def test_export_errors(client, url, status):
 def test_preview_reports_structure_errors(client):
     r = client.post("/api/preview", json={"structure": "a\n    b\n  c\n"})
     assert r.status_code == 422 and "line 3" in r.json()["detail"]
+
+
+def test_rejects_foreign_host_header(tmp_path, monkeypatch):
+    """A rebound DNS name pointing at localhost must not reach the API."""
+    monkeypatch.delenv("RF_ALLOWED_HOSTS", raising=False)
+    with TestClient(create_app(tmp_path / "h.db"), base_url="http://localhost:8000") as c:
+        assert c.get("/api/recipes").status_code == 200
+        assert c.get("/api/recipes", headers={"host": "evil.example:8000"}).status_code == 400
+        assert c.delete("/api/recipes/1", headers={"host": "attacker.test"}).status_code == 400

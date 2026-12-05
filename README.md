@@ -21,6 +21,32 @@ uv run recipe-formatter serve            # http://127.0.0.1:8000
    1, 2, 3, 4, 6 or 8 per page (Letter or A4, portrait or landscape, with optional
    cut guides). **Print…** opens a print-ready page; **PDF** downloads the sheets.
 
+## Container
+
+```sh
+podman build --format docker -t recipe-formatter .
+podman run -d --name recipe-formatter --restart unless-stopped \
+  -p 127.0.0.1:8000:8000 -v recipe-formatter-data:/data recipe-formatter
+```
+
+Recipes are stored in the `recipe-formatter-data` volume (`/data/recipes.db`).
+`--format docker` keeps the image's health check. To reach the app from other
+devices, publish on a LAN address and add it to the allow-list, for example
+`-p 8000:8000 -e RF_ALLOWED_HOSTS=localhost,127.0.0.1,mybox.lan`.
+
+To use an Ollama that listens only on the host's loopback (the default install),
+map the host's loopback into the container at a private address. Ollama rejects
+link-local addresses such as `host.containers.internal`'s, so use a private one:
+
+```sh
+podman run -d --name recipe-formatter --restart unless-stopped \
+  --network 'pasta:--map-host-loopback,10.0.2.2' -p 127.0.0.1:8000:8000 \
+  -e RF_OLLAMA_URL=http://10.0.2.2:11434 -e RF_OLLAMA_TIMEOUT=300 \
+  -v recipe-formatter-data:/data recipe-formatter
+```
+
+A longer timeout leaves room for loading a cold model on the first request.
+
 ## Card structure format
 
 The parser makes a best guess, so you can fix the result by editing this text:
@@ -61,6 +87,7 @@ bake 350°F (170°C) 30 to 40 min
 | `RF_OLLAMA_URL` | `http://192.168.50.64:11434` | set to an empty string to hide the AI button |
 | `RF_OLLAMA_MODEL` | `gpt-oss:20b` | |
 | `RF_OLLAMA_TIMEOUT` | `120` | seconds |
+| `RF_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Host names the server answers to (blocks DNS rebinding); `*` disables the check |
 
 ## CLI
 
@@ -101,3 +128,12 @@ Playwright uses its own Chromium (`npx playwright install chromium`), or set
 Text is measured with built-in Helvetica metrics, so layout needs no font files.
 Rendering uses Liberation Sans or Arial, which have the same metrics. The PNG,
 JPG and PDF exports use CairoSVG, which needs the system `cairo` library.
+
+## License
+
+Copyright (C) 2026 Brett Lentz
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See [LICENSE](LICENSE) for the full text.

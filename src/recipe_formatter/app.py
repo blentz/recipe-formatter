@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel
 
 from . import config, dsl, llm, render, textparse
@@ -57,7 +58,7 @@ def _out(r: StoredRecipe) -> dict:
     return r.__dict__
 
 
-def create_app(db_path: str | Path | None = None) -> FastAPI:
+def create_app(db_path: str | Path | None = None, allowed_hosts: list[str] | None = None) -> FastAPI:
     store = RecipeStore(db_path if db_path is not None else config.db_path())
 
     @asynccontextmanager
@@ -66,6 +67,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         store.close()
 
     app = FastAPI(title="Recipe Formatter", lifespan=lifespan)
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=allowed_hosts if allowed_hosts is not None else config.allowed_hosts(),
+    )
     app.state.store = store
 
     def get_or_404(recipe_id: int) -> StoredRecipe:

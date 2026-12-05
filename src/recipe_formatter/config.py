@@ -21,3 +21,13 @@ def ollama_model() -> str:
 
 def ollama_timeout() -> float:
     return float(os.environ.get("RF_OLLAMA_TIMEOUT", "120"))
+
+
+def allowed_hosts() -> list[str]:
+    """Host names the server answers to; blocks DNS-rebinding attacks from web pages.
+
+    Comma-separated in RF_ALLOWED_HOSTS. Add your machine's LAN name or address to
+    reach the app from other devices; "*" disables the check.
+    """
+    raw = os.environ.get("RF_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
+    return [h.strip() for h in raw.split(",") if h.strip()]

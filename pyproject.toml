@@ -3,6 +3,8 @@ name = "recipe-formatter"
 version = "0.1.0"
 description = "Turn pasted recipes into tabular recipe cards (SVG/PNG/JPG/PDF)"
 readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 authors = [
     { name = "Brett Lentz", email = "blentz@users.noreply.github.com" }
 ]

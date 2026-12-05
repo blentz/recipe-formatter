@@ -1,0 +1,13 @@
+.git
+.venv
+node_modules
+tests
+test-results
+playwright-report
+coverage
+.coverage
+htmlcov
+*.db
+*.db-*
+reference.jpg
+**/__pycache__

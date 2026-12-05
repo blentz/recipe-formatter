@@ -103,6 +103,8 @@ COOKING = re.compile(
     re.I,
 )
 REMAINING = re.compile(r"\b(?:remaining|rest of the|all (?:of )?the) ingredients\b", re.I)
+# A web page's image caption: starts lowercase, no closing punctuation.
+CAPTION = re.compile(r"^[a-z][^.!?:;]*$")
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z(\"'])|;\s+|,?\s+(?:and\s+)?then\s+(?=[a-z])|\n+")
 
 
@@ -187,10 +189,11 @@ def split_sections(text: str) -> tuple[str, list[str], list[str]]:
         if not stripped:
             continue
         header = stripped.rstrip(":").strip()
-        if ING_HEADERS.match(header) and len(header) < 40:
+        is_header = len(header.split()) <= 4  # not "ingredients laid out on a counter"
+        if is_header and ING_HEADERS.match(header):
             mode = "ing"
             continue
-        if STEP_HEADERS.match(header) and len(header) < 40:
+        if is_header and STEP_HEADERS.match(header):
             mode = "steps"
             continue
         if SECTION_END.match(stripped):
@@ -207,6 +210,8 @@ def split_sections(text: str) -> tuple[str, list[str], list[str]]:
             ingredients.append(line)
         elif mode == "steps":
             line = _clean_line(stripped)
+            if CAPTION.match(line):
+                continue  # photo caption copied from the web page
             if re.fullmatch(r"\d+[.:)]?", line):  # a bare step number on its own line
                 continue
             steps.append(line)
@@ -223,7 +228,14 @@ def split_sections(text: str) -> tuple[str, list[str], list[str]]:
                 title = cl
         return title, ingredients, steps
 
-    # Title: the last short line before the ingredients that isn't a sentence.
+    if not ingredients:
+        # Instructions header but no ingredients header: the ingredient list is
+        # in the lines before the instructions.
+        cleaned = [_clean_line(line) for line in pre]
+        ingredients = [c for c in cleaned if _looks_like_ingredient(c)]
+        pre = [c for c in cleaned if not _looks_like_ingredient(c)]
+
+    # Title: the first short line before the ingredients that isn't a sentence.
     for line in pre:
         if len(line) <= 80 and not line.endswith((".", "!", "?")):
             title = line
@@ -266,6 +278,19 @@ def _mention_pos(sentence: str, ing: _Ingredient) -> int:
     return min(hits) if hits else len(toks)
 
 
+def _phrase_hit(toks: list[str], keys: list[str]) -> list[str] | None:
+    """Longest multi-word tail of the name that the sentence contains verbatim.
+
+    "wide egg noodles" is named in "boil the egg noodles" by its tail "egg noodles".
+    """
+    for start in range(len(keys) - 1):
+        tail = keys[start:]
+        n = len(tail)
+        if any(toks[i : i + n] == tail for i in range(len(toks) - n + 1)):
+            return tail
+    return None
+
+
 def _match(sentence: str, ings: list[_Ingredient]) -> list[_Ingredient]:
     toks = _tokens(sentence)
     tokset = set(toks)
@@ -276,34 +301,26 @@ def _match(sentence: str, ings: list[_Ingredient]) -> list[_Ingredient]:
             owners.setdefault(k, []).append(ing)
 
     matched: list[_Ingredient] = []
+    phrases: dict[int, list[str]] = {}  # id(ingredient) -> multi-word name it matched by
     for ing in ings:
         if not ing.keys:
             continue
-        # Full name (all keys, in order) is the strongest match.
-        n = len(ing.keys)
-        if n > 1 and any(toks[i : i + n] == ing.keys for i in range(len(toks) - n + 1)):
+        phrase = _phrase_hit(toks, ing.keys)
+        if phrase:  # a multi-word name is the strongest match
+            phrases[id(ing)] = phrase
             matched.append(ing)
             continue
         hits = [k for k in ing.keys if k in tokset]
-        if not hits:
-            continue
-        head = ing.keys[-1]
-        if any(len(owners[k]) == 1 for k in hits) or head in hits:
+        if hits and (any(len(owners[k]) == 1 for k in hits) or ing.keys[-1] in hits):
             matched.append(ing)
 
-    # When a shared word (e.g. "sugar") matched several ingredients, but one of
-    # them matched by its full name ("brown sugar"), keep only the full match.
-    full = {
-        id(i)
-        for i in matched
-        if len(i.keys) > 1
-        and any(toks[j : j + len(i.keys)] == i.keys for j in range(len(toks) - len(i.keys) + 1))
-    }
-    if full:
-        full_keys = {k for i in matched if id(i) in full for k in i.keys}
+    # When a word ("sugar", "egg") matched one ingredient only because it is part
+    # of another's multi-word name ("brown sugar", "egg noodles"), drop it.
+    if phrases:
+        phrase_words = {k for p in phrases.values() for k in p}
         matched = [
             i for i in matched
-            if id(i) in full or not {k for k in i.keys if k in tokset} <= full_keys
+            if id(i) in phrases or not {k for k in i.keys if k in tokset} <= phrase_words
         ]
     return matched
 

@@ -241,3 +241,44 @@ def test_opening_action_without_ingredients_is_a_note():
     r = textparse.parse_text("Ingredients\n1 cup rice\nInstructions\nBring a pot of water to a boil.\nCook the rice.\n")
     assert r.notes == ["Bring a pot of water to a boil"]
     assert r.roots[0].text == "cook"
+
+
+# --- pages pasted from recipe sites --------------------------------------------
+
+def test_no_title_no_ingredient_header_with_photo_captions(fixture_text):
+    """Only a "Directions" header, no title, and image captions between the steps."""
+    r = textparse.parse_text(fixture_text("kugel_no_headers.txt"))
+    assert r.title == ""
+    assert r.notes == ["Preheat the oven to 350 degrees F (175 degrees C)", "Grease an 8-inch baking dish"]
+    assert dsl.dump(r).splitlines()[2:] == [
+        "bake until golden, about 40 minutes",
+        "  pour into the prepared dish",
+        "    fold in",
+        "      drain",
+        "        boil in salted water until tender, about 8 minutes",
+        "          1 (8 ounce) package wide egg noodles",
+        "      stir together in bowl",
+        "        2 cups cottage cheese",
+        "        1 cup sour cream",
+        "        ½ cup white sugar",
+        "        3 large eggs, beaten",
+        "        ¼ teaspoon ground cinnamon",
+    ]
+
+
+def test_caption_starting_with_header_word_is_not_a_header():
+    _, ings, steps = textparse.split_sections(
+        "Ingredients\n1 egg\nDirections\nBeat the egg.\ningredients laid out on a counter\nFry it.\n")
+    assert ings == ["1 egg"]
+    assert steps == ["Beat the egg.", "Fry it."]
+
+
+def test_title_found_among_unlabelled_ingredients():
+    title, ings, _ = textparse.split_sections("Noodle Kugel\n1 lb noodles\n2 eggs\nDirections\nBoil the noodles.\n")
+    assert title == "Noodle Kugel" and ings == ["1 lb noodles", "2 eggs"]
+
+
+def test_tail_of_a_long_name_counts_as_the_name():
+    r = textparse.parse_text("Ingredients\n8 oz wide egg noodles\n2 eggs\n"
+                             "Instructions\nBoil the egg noodles.\nBeat the eggs.\n")
+    assert [[c.text for c in root.children] for root in r.roots] == [["8 oz wide egg noodles"], ["2 eggs"]]
