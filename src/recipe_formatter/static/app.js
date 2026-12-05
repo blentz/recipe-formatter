@@ -172,8 +172,12 @@ let previewTimer = null;
 let previewSeq = 0;
 
 export function schedulePreview(delay = 250) {
-  clearTimeout(previewTimer);
+  cancelPreview();
   previewTimer = setTimeout(refreshPreview, delay);
+}
+
+export function cancelPreview() {
+  clearTimeout(previewTimer);
 }
 
 export async function refreshPreview() {

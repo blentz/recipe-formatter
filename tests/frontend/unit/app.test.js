@@ -43,6 +43,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // A debounced preview left pending would fire during a later test.
+  app?.cancelPreview();
   for (const [target, t, fn, o] of listeners.splice(0)) target.removeEventListener(t, fn, o);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
