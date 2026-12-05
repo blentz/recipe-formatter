@@ -1,7 +1,6 @@
 # Recipe Formatter
 
-Paste a recipe from anywhere and get a tabular "box" recipe card, in the style of
-`reference.jpg`: ingredients run down the left, and each step is a cell spanning
+Paste a recipe from anywhere and get a tabular "box" recipe card: ingredients run down the left, and each step is a cell spanning
 every ingredient it combines, so the whole recipe reads as one diagram.
 
 Recipes are stored in SQLite with full create/read/update/delete. Cards export as
@@ -84,7 +83,7 @@ bake 350°F (170°C) 30 to 40 min
 | Variable | Default | |
 |---|---|---|
 | `RF_DB` | `recipes.db` | SQLite file (`serve --db` overrides) |
-| `RF_OLLAMA_URL` | `http://192.168.50.64:11434` | set to an empty string to hide the AI button |
+| `RF_OLLAMA_URL` | `http://localhost:11434` | set to an empty string to hide the AI button |
 | `RF_OLLAMA_MODEL` | `gpt-oss:20b` | |
 | `RF_OLLAMA_TIMEOUT` | `120` | seconds |
 | `RF_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Host names the server answers to (blocks DNS rebinding); `*` disables the check |

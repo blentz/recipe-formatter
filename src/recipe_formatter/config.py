@@ -12,7 +12,7 @@ def db_path() -> Path:
 
 def ollama_url() -> str:
     """Ollama base URL for AI parsing; empty string disables it."""
-    return os.environ.get("RF_OLLAMA_URL", "http://192.168.50.64:11434")
+    return os.environ.get("RF_OLLAMA_URL", "http://localhost:11434")
 
 
 def ollama_model() -> str:

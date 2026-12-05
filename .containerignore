@@ -9,5 +9,4 @@ coverage
 htmlcov
 *.db
 *.db-*
-reference.jpg
 **/__pycache__
