@@ -76,7 +76,9 @@ bake 350°F (170°C) 30 to 40 min
   notices "in a separate bowl" and references to "the batter" or "the mixtures".
 - **Format with AI** (optional) asks an Ollama model to write the structure. If
   the output doesn't parse, or it repeats, drops or invents ingredients, the app
-  falls back to the heuristic parser and shows a warning.
+  falls back to the heuristic parser and shows a warning. The menu next to the
+  button lists the models installed on the Ollama server; the choice is
+  remembered in the browser.
 
 ## Configuration (environment variables)
 
@@ -84,7 +86,7 @@ bake 350°F (170°C) 30 to 40 min
 |---|---|---|
 | `RF_DB` | `recipes.db` | SQLite file (`serve --db` overrides) |
 | `RF_OLLAMA_URL` | `http://localhost:11434` | set to an empty string to hide the AI button |
-| `RF_OLLAMA_MODEL` | `gpt-oss:20b` | |
+| `RF_OLLAMA_MODEL` | `gpt-oss:20b` | default model in the menu |
 | `RF_OLLAMA_TIMEOUT` | `120` | seconds |
 | `RF_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Host names the server answers to (blocks DNS rebinding); `*` disables the check |
 

@@ -6,6 +6,7 @@ export const state = { id: null, dirty: false, selected: new Set(), recipes: [] 
 
 const EMPTY_PREVIEW = '<p class="hint">The card appears here.</p>';
 const PRINT_HINT = "Tick recipes in the list to print them.";
+const MODEL_KEY = "recipe-formatter.llm-model";
 
 // Page navigation, behind an object so tests can replace it.
 export const nav = {
@@ -118,16 +119,42 @@ export async function newRecipe() {
   await loadList();
 }
 
+// --- AI model choice ----------------------------------------------------------
+
+export function chooseModel(name) {
+  localStorage.setItem(MODEL_KEY, name);
+  $("#parse-llm-btn").title = `Uses ${name} via Ollama`;
+}
+
+// Fill the model menu from the Ollama server, keeping the server's default and
+// the user's last choice (remembered in this browser) when they are installed.
+export async function loadModels(defaultModel) {
+  let models = [];
+  try {
+    models = (await api("GET", "/api/models")).models;
+  } catch { /* list unavailable: offer the default alone */ }
+  const names = [...new Set([defaultModel, ...models])];
+  const sel = $("#llm-model");
+  sel.replaceChildren(...names.map((n) => new Option(n, n)));
+  const saved = localStorage.getItem(MODEL_KEY);
+  sel.value = names.includes(saved) ? saved : defaultModel;
+  sel.hidden = false;
+  $("#parse-llm-btn").title = `Uses ${sel.value} via Ollama`;
+}
+
 export async function parse(method) {
   const text = $("#source").value;
   if (!text.trim()) return setStatus($("#parse-status"), "Paste a recipe first.", true);
   if (state.id && !state.dirty &&
       !window.confirm("Replace the saved card structure with a fresh parse?")) return;
-  const buttons = [$("#parse-btn"), $("#parse-llm-btn")];
-  setStatus($("#parse-status"), method === "llm" ? "Asking the model… (can take a minute)" : "Formatting…");
+  const buttons = [$("#parse-btn"), $("#parse-llm-btn"), $("#llm-model")];
+  const body = { text, method };
+  if (method === "llm") body.model = $("#llm-model").value;
+  setStatus($("#parse-status"),
+    method === "llm" ? `Asking ${body.model}… (can take a minute)` : "Formatting…");
   for (const b of buttons) b.disabled = true;
   try {
-    const res = await api("POST", "/api/parse", { text, method });
+    const res = await api("POST", "/api/parse", body);
     $("#structure").value = res.structure;
     markDirty(true);
     setStatus($("#parse-status"), res.warning
@@ -239,6 +266,7 @@ $("#select-all").addEventListener("change", (e) => {
 });
 $("#parse-btn").addEventListener("click", () => parse("heuristic"));
 $("#parse-llm-btn").addEventListener("click", () => parse("llm"));
+$("#llm-model").addEventListener("change", (e) => chooseModel(e.target.value));
 $("#structure").addEventListener("input", () => { markDirty(true); schedulePreview(); });
 $("#structure").addEventListener("keydown", indentOnTab);
 $("#source").addEventListener("input", () => markDirty(true));
@@ -261,7 +289,7 @@ export const ready = (async () => {
   const cfg = await api("GET", "/api/config");
   if (cfg.llm_enabled) {
     $("#parse-llm-btn").hidden = false;
-    $("#parse-llm-btn").title = `Uses ${cfg.llm_model} via Ollama`;
+    await loadModels(cfg.llm_model);
   }
   await loadList();
 })();

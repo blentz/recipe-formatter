@@ -28,6 +28,7 @@ export function fakeServer({ llm = true } = {}) {
     const rec = idMatch && recipes.get(Number(idMatch[1]));
 
     if (method === "GET" && path === "/api/config") return json({ llm_enabled: llm, llm_model: "gpt-oss:20b" });
+    if (method === "GET" && path === "/api/models") return json({ models: ["gpt-oss:20b", "qwen3:8b"] });
     if (method === "GET" && path === "/api/recipes")
       return json([...recipes.values()].filter((r) => r.title.toLowerCase().includes(q.toLowerCase())));
     if (method === "POST" && path === "/api/recipes") {

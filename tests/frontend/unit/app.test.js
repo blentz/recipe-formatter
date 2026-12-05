@@ -17,11 +17,13 @@ const type = (sel, value, event = "input") => {
 const listTitles = () => [...document.querySelectorAll("#recipe-list li span")].map((s) => s.textContent);
 const apiCalls = (method, prefix) => server.calls.filter((c) => c.method === method && c.url.startsWith(prefix));
 
-async function boot({ llm = true, seed = [] } = {}) {
+async function boot({ llm = true, seed = [], overrides = {} } = {}) {
   vi.resetModules();
+  localStorage.clear();
   document.body.innerHTML = bodyHtml;
   server = fakeServer({ llm });
   for (const t of seed) server.add(t);
+  Object.assign(server.overrides, overrides);
   vi.stubGlobal("fetch", server.fetch);
   app = await import("../../../src/recipe_formatter/static/app.js");
   await app.ready;
@@ -57,6 +59,47 @@ describe("startup", () => {
   it("keeps the AI button hidden when AI is disabled", async () => {
     await boot({ llm: false });
     expect($("#parse-llm-btn").hidden).toBe(true);
+    expect($("#llm-model").hidden).toBe(true);
+    expect(apiCalls("GET", "/api/models")).toEqual([]);
+  });
+
+  it("offers the installed models, defaulting to the server's", async () => {
+    await boot();
+    const options = [...$("#llm-model").options].map((o) => o.value);
+    expect(options).toEqual(["gpt-oss:20b", "qwen3:8b"]);
+    expect($("#llm-model").hidden).toBe(false);
+    expect($("#llm-model").value).toBe("gpt-oss:20b");
+  });
+
+  it("remembers the chosen model across reloads", async () => {
+    await boot();
+    type("#llm-model", "qwen3:8b", "change");
+    expect($("#parse-llm-btn").title).toBe("Uses qwen3:8b via Ollama");
+    expect(localStorage.getItem("recipe-formatter.llm-model")).toBe("qwen3:8b");
+
+    vi.resetModules();
+    document.body.innerHTML = bodyHtml;
+    app = await import("../../../src/recipe_formatter/static/app.js");
+    await app.ready;
+    expect($("#llm-model").value).toBe("qwen3:8b");
+    expect($("#parse-llm-btn").title).toBe("Uses qwen3:8b via Ollama");
+  });
+
+  it("ignores a remembered model that is no longer installed", async () => {
+    localStorage.setItem("recipe-formatter.llm-model", "gone:1b");
+    vi.resetModules();
+    document.body.innerHTML = bodyHtml;
+    server = fakeServer();
+    vi.stubGlobal("fetch", server.fetch);
+    app = await import("../../../src/recipe_formatter/static/app.js");
+    await app.ready;
+    expect($("#llm-model").value).toBe("gpt-oss:20b");
+  });
+
+  it("falls back to the default model when the list can't be fetched", async () => {
+    await boot({ overrides: { "GET /api/models": () => server.json({ detail: "down" }, 502) } });
+    expect([...$("#llm-model").options].map((o) => o.value)).toEqual(["gpt-oss:20b"]);
+    expect($("#llm-model").value).toBe("gpt-oss:20b");
   });
 
   it("lists saved recipes and an empty-state message", async () => {
@@ -251,15 +294,17 @@ describe("formatting pasted text", () => {
     expect($("#parse-btn").disabled).toBe(false);
     expect($("#preview svg")).not.toBeNull();
     expect(app.state.dirty).toBe(true);
-    expect(apiCalls("POST", "/api/parse")[0].body.method).toBe("heuristic");
+    expect(apiCalls("POST", "/api/parse")[0].body).toEqual({ text: "Toast\n1 slice bread", method: "heuristic" });
   });
 
   it("formats with AI and reports a fallback", async () => {
     type("#source", "Toast");
     $("#parse-llm-btn").click();
-    expect($("#parse-status").textContent).toBe("Asking the model… (can take a minute)");
+    expect($("#parse-status").textContent).toBe("Asking gpt-oss:20b… (can take a minute)");
+    expect($("#llm-model").disabled).toBe(true);
     await flush();
-    expect(apiCalls("POST", "/api/parse")[0].body.method).toBe("llm");
+    expect(apiCalls("POST", "/api/parse")[0].body).toEqual({ text: "Toast", method: "llm", model: "gpt-oss:20b" });
+    expect($("#llm-model").disabled).toBe(false);
 
     server.overrides["POST /api/parse"] = () =>
       server.json({ structure: "x\n", method: "heuristic", warning: "timed out" });

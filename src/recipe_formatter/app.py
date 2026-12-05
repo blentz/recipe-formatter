@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import config, dsl, llm, render, textparse
 from .db import RecipeStore, StoredRecipe
@@ -33,6 +33,7 @@ class RecipePatch(BaseModel):
 class ParseIn(BaseModel):
     text: str
     method: str = "heuristic"  # "heuristic" | "llm"
+    model: str | None = Field(None, max_length=200)  # Ollama model; None uses the default
 
 
 class PreviewIn(BaseModel):
@@ -121,7 +122,7 @@ def create_app(db_path: str | Path | None = None, allowed_hosts: list[str] | Non
     def parse(body: ParseIn):
         if body.method == "llm":
             try:
-                _, structure = llm.parse_with_llm(body.text)
+                _, structure = llm.parse_with_llm(body.text, model=body.model)
                 return {"structure": structure, "method": "llm"}
             except llm.LLMError as e:
                 structure = dsl.dump(textparse.parse_text(body.text))
@@ -136,6 +137,14 @@ def create_app(db_path: str | Path | None = None, allowed_hosts: list[str] | Non
     @app.get("/api/config")
     def get_config():
         return {"llm_enabled": bool(config.ollama_url()), "llm_model": config.ollama_model()}
+
+    @app.get("/api/models")
+    def list_models():
+        """Models the AI button can use; an empty list (with the reason) if Ollama can't say."""
+        try:
+            return {"models": llm.list_models()}
+        except llm.LLMError as e:
+            return {"models": [], "error": str(e)}
 
     # --- exports ----------------------------------------------------------------
 

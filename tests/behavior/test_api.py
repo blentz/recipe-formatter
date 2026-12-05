@@ -106,9 +106,30 @@ def test_journey_paste_edit_export_print(client, fixture_text):
 def test_ai_format_success(client, fixture_text, monkeypatch):
     from recipe_formatter import app as app_module
 
-    monkeypatch.setattr(app_module.llm, "parse_with_llm", lambda text: (None, "# AI\nmix\n  a\n"))
+    seen = []
+    monkeypatch.setattr(app_module.llm, "parse_with_llm",
+                        lambda text, model=None: seen.append(model) or (None, "# AI\nmix\n  a\n"))
     r = client.post("/api/parse", json={"text": "anything", "method": "llm"}).json()
     assert r == {"structure": "# AI\nmix\n  a\n", "method": "llm"}
+    client.post("/api/parse", json={"text": "anything", "method": "llm", "model": "qwen3:8b"})
+    assert seen == [None, "qwen3:8b"]
+
+
+def test_parse_rejects_oversized_model_name(client):
+    r = client.post("/api/parse", json={"text": "x", "method": "llm", "model": "m" * 201})
+    assert r.status_code == 422
+
+
+def test_models_listed(client, monkeypatch):
+    from recipe_formatter import app as app_module
+
+    monkeypatch.setattr(app_module.llm, "list_models", lambda: ["a:1", "b:2"])
+    assert client.get("/api/models").json() == {"models": ["a:1", "b:2"]}
+
+
+def test_models_unreachable(client):
+    r = client.get("/api/models").json()
+    assert r["models"] == [] and "could not list" in r["error"]
 
 
 def test_ai_disabled_in_config(tmp_path, monkeypatch):

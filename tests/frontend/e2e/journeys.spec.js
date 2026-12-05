@@ -161,7 +161,9 @@ test("AI formatting falls back to the built-in parser when the model is unreacha
   await expect(ai).toBeVisible();
   await page.locator("#source").fill(COOKIES);
   await ai.click();
-  await expect(page.locator("#parse-status")).toHaveText("Asking the model… (can take a minute)");
+  // The test server's Ollama is unreachable, so the menu offers just the default model.
+  await expect(page.getByLabel("AI model")).toHaveValue("gpt-oss:20b");
+  await expect(page.locator("#parse-status")).toHaveText("Asking gpt-oss:20b… (can take a minute)");
   await expect(page.locator("#parse-status")).toContainText("AI unavailable, used the built-in parser", { timeout: 15000 });
   await expect(page.locator("#structure")).toHaveValue(/dissolve in/);
 });

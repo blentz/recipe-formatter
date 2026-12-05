@@ -97,3 +97,51 @@ def test_validate():
         llm.validate(dsl.parse("whisk\n  1 egg\n"), SRC)
     # No recognisable ingredient list in the source: count isn't checked.
     llm.validate(dsl.parse("whisk\n  1 egg\n"), "just whisk an egg")
+
+
+@pytest.fixture
+def tags(monkeypatch):
+    """Make httpx.get return a canned /api/tags reply; records the URL."""
+    sent = {}
+
+    def install(payload=None, status=200, exc=None):
+        def get(url, timeout):
+            sent.update(url=url, timeout=timeout)
+            if exc:
+                raise exc
+            return FakeResponse(payload, status)
+        monkeypatch.setattr(llm.httpx, "get", get)
+        return sent
+    return install
+
+
+def test_list_models_sorted(tags):
+    sent = tags({"models": [{"name": "qwen3:8b"}, {"name": "gpt-oss:20b"}]})
+    assert llm.list_models("http://h:1/") == ["gpt-oss:20b", "qwen3:8b"]
+    assert sent["url"] == "http://h:1/api/tags"
+
+
+def test_list_models_uses_config_url(tags, monkeypatch):
+    monkeypatch.setenv("RF_OLLAMA_URL", "http://cfg:2")
+    sent = tags({"models": []})
+    assert llm.list_models() == []
+    assert sent["url"] == "http://cfg:2/api/tags"
+
+
+def test_list_models_disabled_without_url(monkeypatch):
+    monkeypatch.setenv("RF_OLLAMA_URL", "")
+    with pytest.raises(llm.LLMError, match="no Ollama URL"):
+        llm.list_models()
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"exc": httpx.ConnectError("refused")},
+    {"payload": {}, "status": 500},
+    {"payload": {"nope": 1}},
+    {"payload": {"models": [{"model": "x"}]}},
+    {"payload": {"models": None}},
+])
+def test_list_models_failures(tags, kwargs):
+    tags(**kwargs)
+    with pytest.raises(llm.LLMError, match="could not list"):
+        llm.list_models("http://h")

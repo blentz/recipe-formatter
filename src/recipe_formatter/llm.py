@@ -78,6 +78,19 @@ def validate(recipe: Recipe, source_text: str) -> None:
         raise LLMError(f"model output lists {len(got)} ingredients, the recipe has {expected}")
 
 
+def list_models(url: str | None = None) -> list[str]:
+    """Names of the models installed on the Ollama server, sorted."""
+    url = (url or config.ollama_url()).rstrip("/")
+    if not url:
+        raise LLMError("no Ollama URL configured (set RF_OLLAMA_URL)")
+    try:
+        resp = httpx.get(f"{url}/api/tags", timeout=10)
+        resp.raise_for_status()
+        return sorted(m["name"] for m in resp.json()["models"])
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as e:
+        raise LLMError(f"could not list Ollama models: {e}") from e
+
+
 def parse_with_llm(text: str, url: str | None = None, model: str | None = None) -> tuple[Recipe, str]:
     url = (url or config.ollama_url()).rstrip("/")
     model = model or config.ollama_model()
